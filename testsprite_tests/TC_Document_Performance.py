@@ -4,6 +4,7 @@ Tests PDF/document upload, rendering, and performance
 """
 
 import asyncio
+from pathlib import Path
 from playwright.async_api import async_playwright, Page
 
 BASE_URL = "http://localhost:3000"
@@ -124,7 +125,7 @@ async def main():
     print("="*60)
     
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False)
+        browser = await p.chromium.launch(headless=True)
         page = await browser.new_page()
         
         try:

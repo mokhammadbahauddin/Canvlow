@@ -163,6 +163,7 @@ export function DashboardOnboarding({ onComplete, onSkip }: DashboardOnboardingP
                                     </Button>
                                     <Button
                                         onClick={handleNext}
+                                        data-testid="onboarding-next"
                                         className={`flex-1 bg-gradient-to-r ${step.color} text-white border-0 hover:opacity-90`}
                                     >
                                         {currentStep === ONBOARDING_STEPS.length - 1 ? (
