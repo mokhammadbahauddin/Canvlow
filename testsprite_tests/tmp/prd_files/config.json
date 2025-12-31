@@ -1,0 +1,21 @@
+{
+  "projectName": "infinite-canvas-app",
+  "projectPath": "C:\\Users\\ACER\\WebstormProjects\\infinite-canvas-app",
+  "localPort": 3000,
+  "localEndpoint": "http://localhost:3000/",
+  "type": "frontend",
+  "testScope": "codebase",
+  "executionArgs": {
+    "projectName": "infinite-canvas-app",
+    "projectPath": "C:\\Users\\ACER\\WebstormProjects\\infinite-canvas-app",
+    "testIds": [],
+    "additionalInstruction": "Verify UI/UX consistency, especially the layout-shifting sidebar, infinite carousel for folders, and 'Select All' functionality. Ensure themes (light/dark) work perfectly. Onboarding is disabled.",
+    "envs": {
+      "API_KEY": "sk-user-44qPuU4LNYnn6oFtH0DZ_NAobt79ULHeEgDVvQNtMg5cuONTFqOmqSVkxoEHX5uCIznyx5bdPEI4UCdJCtLKtwRbLvT3x-pQqroYDgBi_hQclfMZgS6wEB1JRJxO6aMMlTc"
+    }
+  },
+  "proxy": "http://aebb3782-9795-40d8-b86a-7833218e9b3d:C8KuYHrtSL5lOUugUz5Hn0Tj8BFiDNhQ@tun.testsprite.com:8080",
+  "status": "init",
+  "scope": "codebase",
+  "serverPort": 53267
+}

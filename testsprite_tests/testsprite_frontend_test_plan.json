@@ -1,0 +1,508 @@
+[
+  {
+    "id": "TC001",
+    "title": "Infinite Canvas Navigation - Pan, Zoom, Rotate",
+    "description": "Verify that users can pan, zoom, and rotate the infinite canvas smoothly with gesture isolation, without interfering with UI controls.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Open a project with the infinite canvas loaded"
+      },
+      {
+        "type": "action",
+        "description": "Perform panning gesture by dragging canvas area"
+      },
+      {
+        "type": "assertion",
+        "description": "Canvas content pans smoothly without UI controls moving"
+      },
+      {
+        "type": "action",
+        "description": "Perform pinch-to-zoom gesture on canvas"
+      },
+      {
+        "type": "assertion",
+        "description": "Canvas zooms in and out smoothly with no lag or jitter"
+      },
+      {
+        "type": "action",
+        "description": "Perform rotation gesture on the canvas area"
+      },
+      {
+        "type": "assertion",
+        "description": "Canvas rotates smoothly and all gestures are isolated from UI elements"
+      },
+      {
+        "type": "action",
+        "description": "Repeat gestures near UI controls to verify no accidental interactions"
+      },
+      {
+        "type": "assertion",
+        "description": "UI controls are not triggered during canvas navigation gestures"
+      }
+    ]
+  },
+  {
+    "id": "TC002",
+    "title": "Freehand Drawing Tool Responsiveness and Pressure Sensitivity",
+    "description": "Verify zero-latency freehand drawing tool with pressure sensitivity works correctly and draws as expected.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Select freehand drawing tool from Creative Dock HUD"
+      },
+      {
+        "type": "action",
+        "description": "Draw continuous strokes with stylus or mouse at different pressure levels"
+      },
+      {
+        "type": "assertion",
+        "description": "Strokes render instantly with line thickness or opacity varying by pressure input"
+      },
+      {
+        "type": "action",
+        "description": "Draw very fast and very slow strokes"
+      },
+      {
+        "type": "assertion",
+        "description": "Drawing remains smooth and no lag or dropouts occur"
+      },
+      {
+        "type": "action",
+        "description": "Draw near edges of canvas and on zoomed, rotated canvas"
+      },
+      {
+        "type": "assertion",
+        "description": "Freehand drawing behaves consistently regardless of canvas transforms"
+      }
+    ]
+  },
+  {
+    "id": "TC003",
+    "title": "Project and Folder Management in Dashboard",
+    "description": "Verify users can create, rename, delete projects and folders, use tagging and global search, and preview project snapshots.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Login and navigate to dashboard"
+      },
+      {
+        "type": "action",
+        "description": "Create a new folder"
+      },
+      {
+        "type": "assertion",
+        "description": "New folder appears in the folder list"
+      },
+      {
+        "type": "action",
+        "description": "Create a new project inside created folder"
+      },
+      {
+        "type": "assertion",
+        "description": "New project listed under folder with default snapshot"
+      },
+      {
+        "type": "action",
+        "description": "Rename the project and folder"
+      },
+      {
+        "type": "assertion",
+        "description": "Name changes persist and show immediately in UI"
+      },
+      {
+        "type": "action",
+        "description": "Apply tags to projects and folders"
+      },
+      {
+        "type": "assertion",
+        "description": "Tags display correctly and are searchable"
+      },
+      {
+        "type": "action",
+        "description": "Use global search to find projects and folders by name and tags"
+      },
+      {
+        "type": "assertion",
+        "description": "Search results update dynamically and accurately"
+      },
+      {
+        "type": "action",
+        "description": "Delete a project and folder"
+      },
+      {
+        "type": "assertion",
+        "description": "Deleted items removed from dashboard with confirmation prompt"
+      }
+    ]
+  },
+  {
+    "id": "TC004",
+    "title": "Layer Management Functionality",
+    "description": "Verify full layer management including add, delete, lock, reorder, visibility toggle, opacity adjustment, and grouping with UI updates.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Open a project and open layer management panel"
+      },
+      {
+        "type": "action",
+        "description": "Add multiple layers to the canvas"
+      },
+      {
+        "type": "assertion",
+        "description": "Layers appear in the list and on the canvas"
+      },
+      {
+        "type": "action",
+        "description": "Lock and unlock layers"
+      },
+      {
+        "type": "assertion",
+        "description": "Locked layers cannot be edited and UI indicates locked state"
+      },
+      {
+        "type": "action",
+        "description": "Delete one or more layers"
+      },
+      {
+        "type": "assertion",
+        "description": "Deleted layers removed from list and canvas immediately"
+      },
+      {
+        "type": "action",
+        "description": "Reorder layers using drag-and-drop or controls"
+      },
+      {
+        "type": "assertion",
+        "description": "Layer order updates reflect on canvas stacking order"
+      },
+      {
+        "type": "action",
+        "description": "Toggle layer visibility"
+      },
+      {
+        "type": "assertion",
+        "description": "Hidden layers disappear from canvas and UI reflects visibility state"
+      },
+      {
+        "type": "action",
+        "description": "Adjust layer opacity via slider or input"
+      },
+      {
+        "type": "assertion",
+        "description": "Layer opacity updates dynamically on canvas"
+      },
+      {
+        "type": "action",
+        "description": "Create groups from multiple layers and ungroup"
+      },
+      {
+        "type": "assertion",
+        "description": "Grouped layers behave as a single unit with proper UI group controls"
+      }
+    ]
+  },
+  {
+    "id": "TC005",
+    "title": "Real-time Collaboration and Role-based Permissions",
+    "description": "Verify multiple users can collaborate on the same project with visible activity tracking, chat or presence indicators, and role-based access enforcement.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "User A opens a shared project and enables collaboration"
+      },
+      {
+        "type": "action",
+        "description": "User B joins the same project from a different device/account"
+      },
+      {
+        "type": "assertion",
+        "description": "User B's presence is visible to User A via activity indicators"
+      },
+      {
+        "type": "action",
+        "description": "Both users make simultaneous edits (drawing, moving objects, layer changes)"
+      },
+      {
+        "type": "assertion",
+        "description": "Edits propagate in real-time to both clients with no significant latency"
+      },
+      {
+        "type": "action",
+        "description": "Assign different roles (e.g., editor, viewer) to collaborators"
+      },
+      {
+        "type": "assertion",
+        "description": "Permissions are enforced correctly (viewers cannot edit, editors can)"
+      },
+      {
+        "type": "action",
+        "description": "Verify activity logs or notifications track user actions"
+      },
+      {
+        "type": "assertion",
+        "description": "Activity tracking updates accurately reflecting actions in UI"
+      }
+    ]
+  },
+  {
+    "id": "TC006",
+    "title": "Import Supported Document Formats with Error Handling",
+    "description": "Verify import of PDF, PPTX, images, and text files onto canvas with accurate rendering and user-friendly error messages for unsupported or corrupted files.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Attempt import of a valid PDF document onto canvas"
+      },
+      {
+        "type": "assertion",
+        "description": "PDF imports successfully and content can be positioned and annotated"
+      },
+      {
+        "type": "action",
+        "description": "Import a PPTX slide deck onto canvas"
+      },
+      {
+        "type": "assertion",
+        "description": "Slides render correctly as pages or images in layers"
+      },
+      {
+        "type": "action",
+        "description": "Import supported image formats (PNG, JPEG, SVG)"
+      },
+      {
+        "type": "assertion",
+        "description": "Images appear correctly on canvas and can be moved/resized"
+      },
+      {
+        "type": "action",
+        "description": "Import plain text files"
+      },
+      {
+        "type": "assertion",
+        "description": "Text content appears as editable text elements on canvas"
+      },
+      {
+        "type": "action",
+        "description": "Attempt to import unsupported file formats"
+      },
+      {
+        "type": "assertion",
+        "description": "User receives clear error message and import fails gracefully without app crash"
+      },
+      {
+        "type": "action",
+        "description": "Attempt import of corrupted but supported file formats"
+      },
+      {
+        "type": "assertion",
+        "description": "App detects corrupted input and shows appropriate error feedback"
+      }
+    ]
+  },
+  {
+    "id": "TC007",
+    "title": "Export Project to PNG, JPEG, PDF, and SVG",
+    "description": "Verify export functionality produces correct output files for full or partial canvas selections in all supported formats.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Open a project with complex drawings and layers"
+      },
+      {
+        "type": "action",
+        "description": "Select export option with full canvas export to PNG format"
+      },
+      {
+        "type": "assertion",
+        "description": "PNG file is generated with expected image resolution and content"
+      },
+      {
+        "type": "action",
+        "description": "Repeat export choosing JPEG format with partial canvas selection"
+      },
+      {
+        "type": "assertion",
+        "description": "JPEG file contains only selected canvas area at correct quality"
+      },
+      {
+        "type": "action",
+        "description": "Export project to multi-page PDF"
+      },
+      {
+        "type": "assertion",
+        "description": "PDF file is generated with multiple pages properly formatted and content correct"
+      },
+      {
+        "type": "action",
+        "description": "Export vector layers to SVG format"
+      },
+      {
+        "type": "assertion",
+        "description": "SVG export includes paths and text preserving vector properties"
+      },
+      {
+        "type": "action",
+        "description": "Test export when no content is present"
+      },
+      {
+        "type": "assertion",
+        "description": "App prevents empty export or prompts user accordingly"
+      }
+    ]
+  },
+  {
+    "id": "TC008",
+    "title": "Deep Focus Pomodoro Widget Functionality and Theme Responsiveness",
+    "description": "Validate the Pomodoro timer widget operates correctly with timer controls, visual feedback, and adapts themes responsively.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Open Deep Focus Pomodoro widget from dashboard or canvas"
+      },
+      {
+        "type": "action",
+        "description": "Start Pomodoro timer and observe countdown progress"
+      },
+      {
+        "type": "assertion",
+        "description": "Timer decrements correctly and visual feedback updates in real-time"
+      },
+      {
+        "type": "action",
+        "description": "Pause, resume, and reset the timer"
+      },
+      {
+        "type": "assertion",
+        "description": "Widget responds accurately to control commands"
+      },
+      {
+        "type": "action",
+        "description": "Switch app theme between light and dark modes"
+      },
+      {
+        "type": "assertion",
+        "description": "Pomodoro widget UI colors and elements update to match current theme"
+      },
+      {
+        "type": "action",
+        "description": "Allow default and custom Pomodoro session durations"
+      },
+      {
+        "type": "assertion",
+        "description": "Timer accepts and runs with user-defined durations"
+      }
+    ]
+  },
+  {
+    "id": "TC009",
+    "title": "App Appearance Customization and Settings Persistence",
+    "description": "Verify users can toggle light/dark themes, enable grid overlays, customize toolbar, and that all settings persist across sessions and devices.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to settings menu"
+      },
+      {
+        "type": "action",
+        "description": "Toggle between light and dark themes"
+      },
+      {
+        "type": "assertion",
+        "description": "App appearance updates immediately reflecting theme change"
+      },
+      {
+        "type": "action",
+        "description": "Enable and disable grid overlays with various grid options"
+      },
+      {
+        "type": "assertion",
+        "description": "Grid overlays appear/disappear accordingly and update per selected options"
+      },
+      {
+        "type": "action",
+        "description": "Customize toolbar and tool presets in Creative Dock HUD"
+      },
+      {
+        "type": "assertion",
+        "description": "Customizations are reflected in tool availability and persistence"
+      },
+      {
+        "type": "action",
+        "description": "Logout and login from same and different devices"
+      },
+      {
+        "type": "assertion",
+        "description": "Appearance and workspace preferences persist and load correctly"
+      }
+    ]
+  },
+  {
+    "id": "TC010",
+    "title": "Error Handling on Unsupported Actions and Edge Cases",
+    "description": "Verify the app handles edge cases and errors gracefully with user-friendly messages and maintains stability.",
+    "category": "error handling",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Attempt to open a corrupted project file"
+      },
+      {
+        "type": "assertion",
+        "description": "App shows clear error message and prevents crash or data corruption"
+      },
+      {
+        "type": "action",
+        "description": "Try deleting a non-empty folder without confirmation"
+      },
+      {
+        "type": "assertion",
+        "description": "User is prompted for confirmation and accidental deletion is prevented"
+      },
+      {
+        "type": "action",
+        "description": "Perform rapid multiple edits simultaneously from multiple users beyond expected load"
+      },
+      {
+        "type": "assertion",
+        "description": "App handles updates without freezing or data loss, with error messages if limits exceeded"
+      },
+      {
+        "type": "action",
+        "description": "Import extremely large image or document file"
+      },
+      {
+        "type": "assertion",
+        "description": "App manages import with progress indication or failure message if file too big"
+      },
+      {
+        "type": "action",
+        "description": "Start Pomodoro timer and then close app abruptly"
+      },
+      {
+        "type": "assertion",
+        "description": "On restart, app recovers last timer state and does not crash"
+      }
+    ]
+  }
+]

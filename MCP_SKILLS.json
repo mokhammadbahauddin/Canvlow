@@ -1,0 +1,13 @@
+{
+  "skills": [
+    {
+      "name": "code-understanding",
+      "description": "Provides codebase-aware analysis for Next.js + React components",
+      "entrypoint": "local",
+      "config": {
+        "enabled": true,
+        "notes": "Placeholder: if you run an MCP server, move/convert this into the server's skills manifest."
+      }
+    }
+  ]
+}

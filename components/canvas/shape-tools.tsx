@@ -3,11 +3,12 @@
 import type React from "react"
 
 import { useCanvasStore, type Tool } from "@/lib/store/canvas-store"
-import { Square, Circle, Minus, Type, ArrowUpRight, StickyNote } from "lucide-react"
+import { Square, Circle, Triangle, Minus, Type, ArrowUpRight, StickyNote } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const shapes: { tool: Tool; icon: React.ReactNode; label: string }[] = [
   { tool: "rectangle", icon: <Square size={18} />, label: "Rectangle" },
+  { tool: "triangle", icon: <Triangle size={18} />, label: "Triangle" },
   { tool: "circle", icon: <Circle size={18} />, label: "Circle" },
   { tool: "line", icon: <Minus size={18} />, label: "Line" },
   { tool: "arrow", icon: <ArrowUpRight size={18} />, label: "Arrow" },

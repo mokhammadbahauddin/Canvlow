@@ -1,0 +1,49 @@
+{
+  "tech_stack": [
+    "TypeScript",
+    "Next.js 16 (React 19)",
+    "Tailwind CSS 4",
+    "Zustand",
+    "Radix UI",
+    "Lucide React",
+    "@use-gesture/react",
+    "perfect-freehand"
+  ],
+  "features": [
+    {
+      "name": "Infinite Canvas Engine",
+      "description": "A high-performance rendering core supporting infinite panning, zooming, and rotation.",
+      "files": ["components/canvas/infinite-canvas.tsx", "lib/store/canvas-store.ts", "components/canvas/grid-layer.tsx"]
+    },
+    {
+      "name": "Zero-Latency Drawing Tools",
+      "description": "Concepts-grade drawing system using native pointer listeners and predictive rendering for pen tablets.",
+      "files": ["components/canvas/drawing-interaction-layer.tsx", "components/canvas/drawing-layer.tsx", "components/canvas/FreehandDrawingLayer.tsx"]
+    },
+    {
+      "name": "Creative Dock HUD",
+      "description": "A rotating, adaptive tool selector with integrated color wheel and style presets.",
+      "files": ["components/canvas/creative-dock.tsx", "components/canvas/color-wheel.tsx"]
+    },
+    {
+      "name": "Project & Library Dashboard",
+      "description": "Comprehensive file manager with 'Island' architecture, folder organization, and global search.",
+      "files": ["components/dashboard/dashboard-view.tsx", "components/dashboard/dashboard-empty-state.tsx"]
+    },
+    {
+      "name": "Deep Focus Widget",
+      "description": "Integrated Pomodoro-style timer with liquid visualizer and theme-responsive glassmorphism UI.",
+      "files": ["components/dashboard/deep-focus-widget.tsx", "components/canvas/pomodoro-engine.tsx"]
+    },
+    {
+      "name": "Multi-Format Document Support",
+      "description": "Import and visualize PDF, PPTX, Images, and Text within the infinite canvas.",
+      "files": ["components/canvas/document-node.tsx", "components/canvas/document-layer.tsx", "components/canvas/image-layer.tsx"]
+    },
+    {
+      "name": "System Configuration & Settings",
+      "description": "Large-scale settings control center for account, workspace, and canvas engine configuration.",
+      "files": ["components/dashboard/settings-dialog.tsx"]
+    }
+  ]
+}

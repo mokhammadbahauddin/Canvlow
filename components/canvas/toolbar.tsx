@@ -4,15 +4,16 @@ import type React from "react"
 
 import { useCanvasStore, type Tool } from "@/lib/store/canvas-store"
 import { cn } from "@/lib/utils"
-import { PenTool, Pencil, Highlighter, Eraser, Hand, Lasso } from "lucide-react"
+import { PenTool, Pencil, Highlighter, Eraser, Hand, Lasso, Spline } from "lucide-react"
 
 const tools: { tool: Tool; icon: React.ReactNode; label: string; inkColor?: string }[] = [
+  { tool: "select", icon: <Lasso size={18} />, label: "Select" },
   { tool: "pen", icon: <PenTool size={18} />, label: "Pen", inkColor: "#e4e4e7" },
+  { tool: "bezier", icon: <Spline size={18} />, label: "Bezier", inkColor: "#ec4899" },
   { tool: "pencil", icon: <Pencil size={18} />, label: "Pencil", inkColor: "#71717a" },
   { tool: "marker", icon: <Highlighter size={18} />, label: "Marker", inkColor: "#3b82f6" },
   { tool: "eraser", icon: <Eraser size={18} />, label: "Eraser" },
   { tool: "hand", icon: <Hand size={18} />, label: "Pan" },
-  { tool: "select", icon: <Lasso size={18} />, label: "Select" },
 ]
 
 export function Toolbar() {

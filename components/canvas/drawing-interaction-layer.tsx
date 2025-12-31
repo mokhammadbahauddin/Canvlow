@@ -1,309 +1,512 @@
 "use client"
 
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react"
-import { useCanvasStore, Point } from "@/lib/store/canvas-store"
+import { useCanvasStore, Point, Layer } from "@/lib/store/canvas-store"
 import { getStroke } from "perfect-freehand"
 import { cn } from "@/lib/utils"
+import { useCanvasMath } from "@/hooks/use-canvas-math"
+import { StrokeStabilizer } from "@/lib/drawing/stabilizer"
+import { correctPath } from "@/lib/drawing/line-correction"
 
 interface PointWithPressure extends Point {
-  pressure: number
-  tiltX?: number
-  tiltY?: number
-  timestamp: number
+    pressure: number
+    tiltX?: number
+    tiltY?: number
+    timestamp: number
+}
+
+interface BatchedPath {
+    points: PointWithPressure[]
+    color: string
+    width: number
+    options: any
 }
 
 export interface DrawingInteractionAPI {
-  handlePointerDown: (e: React.PointerEvent | PointerEvent, coords: Point) => void
-  handlePointerMove: (e: React.PointerEvent | PointerEvent, coords: Point) => void
-  handlePointerUp: () => void
+    handlePointerDown: (e: React.PointerEvent | PointerEvent, coords: Point) => void
+    handlePointerMove: (e: React.PointerEvent | PointerEvent, coords: Point) => void
+    handlePointerUp: (e?: React.PointerEvent | PointerEvent) => void
 }
 
-export const DrawingInteractionLayer = forwardRef<DrawingInteractionAPI>((_, ref) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const pointsRef = useRef<PointWithPressure[]>([])
-  const isDrawing = useRef(false)
-  const lastRenderedLength = useRef(0)
-  
-  const tool = useCanvasStore(s => s.tool)
-  const color = useCanvasStore(s => s.color)
-  const strokeWidth = useCanvasStore(s => s.strokeWidth)
-  const opacity = useCanvasStore(s => s.opacity)
-  const panX = useCanvasStore(s => s.panX)
-  const panY = useCanvasStore(s => s.panY)
-  const scale = useCanvasStore(s => s.scale)
-  const canvasRot = useCanvasStore(s => s.canvasRotation)
-  
-  // RULER STATE
-  const showRuler = useCanvasStore(s => s.showRuler)
-  const rulerPos = useCanvasStore(s => s.rulerPosition)
-  const rulerRot = useCanvasStore(s => s.rulerRotation)
-  
-  const toolActive = ["pen", "pencil", "marker", "fill"].includes(tool)
+export interface DrawingInteractionProps {
+    deviceOrientationRef?: React.MutableRefObject<{ beta: number, gamma: number }>
+}
 
-  // Helper: Screen -> World with Rotation
-  const getCoords = (clientX: number, clientY: number) => {
-    const cx = window.innerWidth / 2
-    const cy = window.innerHeight / 2
-    const dx = clientX - cx
-    const dy = clientY - cy
-    const rad = -canvasRot * (Math.PI / 180)
-    const rx = dx * Math.cos(rad) - dy * Math.sin(rad)
-    const ry = dx * Math.sin(rad) + dy * Math.cos(rad)
-    return { 
-      x: (rx - (panX - cx)) / scale, 
-      y: (ry - (panY - cy)) / scale 
+export const DrawingInteractionLayer = forwardRef<DrawingInteractionAPI, DrawingInteractionProps>(({ deviceOrientationRef }, ref) => {
+    const canvasRef = useRef<HTMLCanvasElement>(null)
+    const pointsRef = useRef<PointWithPressure[]>([])
+    const batchRef = useRef<BatchedPath[]>([])
+
+    const isDrawingRef = useRef(false)
+    const rafIdRef = useRef<number>(0)
+    const computedColorRef = useRef<string>("#000")
+
+    // Bezier Tool Refs
+    const bezierPointsRef = useRef<Point[]>([])
+    const previewPointRef = useRef<Point | null>(null)
+    const lastClickTimeRef = useRef<number>(0)
+
+    const tool = useCanvasStore(s => s.tool)
+    const color = useCanvasStore(s => s.color)
+    const opacity = useCanvasStore(s => s.opacity) ?? 1 // Get Opacity
+    const strokeWidth = useCanvasStore(s => s.strokeWidth) || 5
+    const brushStyle = useCanvasStore(s => s.brushStyle)
+    const setLastAction = useCanvasStore(s => s.setLastAction)
+
+    // Mouse-Friendly Drawing: Stabilization & Correction
+    const stabilizationStrength = useCanvasStore(s => s.stabilizationStrength) ?? 5
+    const velocityPressure = useCanvasStore(s => s.velocityPressure) ?? true
+    const correctionLevel = useCanvasStore(s => s.correctionLevel) ?? 0
+    const isMobileMode = useCanvasStore(s => s.isMobileMode) // Mobile Innovation
+    const stabilizerRef = useRef<StrokeStabilizer | null>(null)
+
+    const { screenToWorld } = useCanvasMath()
+
+    // Mobile Helper: Apply fixed offset (60px ~ 15mm) to lift cursor above finger
+    const getEffectiveCoords = useCallback((e: React.PointerEvent | PointerEvent) => {
+        if (!isMobileMode) return null
+
+        const clientX = e.clientX
+        const clientY = e.clientY - 60 // 60px offset
+        return screenToWorld({ x: clientX, y: clientY })
+    }, [isMobileMode, screenToWorld])
+
+    useEffect(() => {
+        if (color === "currentColor") {
+            const style = typeof window !== 'undefined' ? getComputedStyle(document.body) : null
+            computedColorRef.current = style ? style.getPropertyValue("--foreground").trim() || "#000" : "#000"
+        } else {
+            computedColorRef.current = color
+        }
+    }, [color])
+
+    // Cleanup RAF on unmount
+    useEffect(() => {
+        return () => {
+            if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current)
+        }
+    }, [])
+
+    const computeDynamics = (e: React.PointerEvent | PointerEvent) => {
+        let rawPressure = e.pressure !== undefined ? e.pressure : 0.5
+        if (e.pointerType === 'pen') {
+            rawPressure = Math.pow(rawPressure, 0.8)
+            if (rawPressure < 0.05) rawPressure = 0.1
+        } else if (e.pointerType === 'touch' || e.pointerType === 'mouse') {
+            // Gyro Modulation (Mobile Only)
+            if (isMobileMode && deviceOrientationRef?.current) {
+                // Beta is Front-to-Back tilt.
+                // -180 to 180. Resting flat ~ 0.
+                // Tilt Forward (away, negative beta) -> Thinner (0.1)
+                // Tilt Back (towards, positive beta) -> Thicker (1.5)
+                // Range: -30 (Thin) to +30 (Thick)
+                const { beta } = deviceOrientationRef.current
+                // Clamp beta -45 to 45
+                const clampedBeta = Math.max(-45, Math.min(45, beta))
+                // Map -45..45 to 0.1..2.0
+                // 0 is 0.5 (Base)
+                // formula: (beta + 45) / 90 * 1.9 + 0.1
+                rawPressure = ((clampedBeta + 45) / 90) * 1.9 + 0.1
+            } else {
+                rawPressure = 0.5
+            }
+        }
+        return Math.min(rawPressure, 2.5)
     }
-  }
 
-  // GUIDANCE: Stage 1: Ultra-fast 'Active Ink' (Incremental)
-  // We only draw new segments to avoid the overhead of clearing/redrawing the whole path.
-  const renderIncremental = (ctx: CanvasRenderingContext2D) => {
-    const pts = pointsRef.current
-    if (pts.length === 0) return
+    const renderPathToContext = (
+        ctx: CanvasRenderingContext2D,
+        points: PointWithPressure[],
+        pathColor: string,
+        width: number
+    ) => {
+        if (points.length === 0) return
 
-    let strokeColor = color
-    if (color === "currentColor") {
-      strokeColor = getComputedStyle(document.body).getPropertyValue("--foreground")
-    }
+        ctx.fillStyle = pathColor
+        ctx.globalCompositeOperation = tool === "marker" ? "multiply" : "source-over"
+        // Fix: Use store opacity for non-marker tools
+        ctx.globalAlpha = tool === "marker" ? 0.4 : opacity
 
-    // Set Context Transform - Always reset first to be safe
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    
-    ctx.save()
-    const cx = window.innerWidth / 2
-    const cy = window.innerHeight / 2
-    ctx.translate(cx, cy)
-    ctx.rotate(canvasRot * Math.PI / 180)
-    ctx.translate(panX - cx, panY - cy)
-    ctx.scale(scale, scale)
+        if (points.length === 1) {
+            const p = points[0]
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, (width * p.pressure) / 2, 0, Math.PI * 2)
+            ctx.fill()
+            return
+        }
 
-    ctx.lineCap = "round"
-    ctx.lineJoin = "round"
-    ctx.strokeStyle = strokeColor
-    ctx.globalAlpha = opacity
+        // BRUSH STYLES: Different stroke options based on brushStyle
+        const brushStyleOptions = () => {
+            const brushStyleValue = useCanvasStore.getState().brushStyle
+            switch (brushStyleValue) {
+                case "textured":
+                    // Textured: Slight randomness in size for organic feel
+                    return {
+                        size: width,
+                        thinning: 0.6,
+                        smoothing: 0.3,
+                        streamline: 0.2,
+                        simulatePressure: false,
+                        easing: (t: number) => t + (Math.random() - 0.5) * 0.1,
+                    }
+                case "airbrush":
+                    // Airbrush: Soft edges, low thinning, very smooth
+                    return {
+                        size: width * 1.5,
+                        thinning: 0.1,
+                        smoothing: 0.8,
+                        streamline: 0.7,
+                        simulatePressure: false,
+                    }
+                case "calligraphy":
+                    // Calligraphy: High thinning for chisel-like strokes
+                    return {
+                        size: width,
+                        thinning: 0.9,
+                        smoothing: 0.2,
+                        streamline: 0.1,
+                        simulatePressure: false,
+                        start: { taper: width * 2, cap: true },
+                        end: { taper: width * 2, cap: true },
+                    }
+                case "solid":
+                default:
+                    // Solid: Standard balanced settings
+                    return {
+                        size: width,
+                        thinning: 0.5,
+                        smoothing: 0.35,
+                        streamline: 0.32,
+                        simulatePressure: false,
+                    }
+            }
+        }
 
-    // Draw 'Dot' if it's the very first point
-    if (pts.length === 1 && lastRenderedLength.current === 0) {
-        const p = pts[0]
-        const pWidth = strokeWidth * (p.pressure || 0.5)
+        const stroke = getStroke(points, brushStyleOptions())
+
+        if (stroke.length < 2) return
+
+        // Airbrush: Add gradient/blur effect for soft edges
+        const brushStyleValue = useCanvasStore.getState().brushStyle
+        if (brushStyleValue === "airbrush") {
+            ctx.globalAlpha = opacity * 0.3 // Lighter for layering
+            ctx.filter = "blur(2px)"
+        }
+
         ctx.beginPath()
-        ctx.arc(p.x, p.y, pWidth / 2, 0, Math.PI * 2)
-        ctx.fillStyle = strokeColor
+        const [first, ...rest] = stroke
+        ctx.moveTo(first[0], first[1])
+        for (const pt of rest) ctx.lineTo(pt[0], pt[1])
         ctx.fill()
-        lastRenderedLength.current = 1
-        ctx.restore()
-        return
+
+        // Reset filter after airbrush
+        ctx.filter = "none"
     }
 
-    // Draw new segments
-    const startIdx = Math.max(1, lastRenderedLength.current)
-    
-    for (let i = startIdx; i < pts.length; i++) {
-      const p1 = pts[i-1]
-      const p2 = pts[i]
-      
-      // Calculate responsive width based on pressure
-      const pWidth = strokeWidth * (p2.pressure || 0.5) * 1.5
-      
-      ctx.beginPath()
-      ctx.lineWidth = Math.max(0.5, pWidth)
-      ctx.moveTo(p1.x, p1.y)
-      ctx.lineTo(p2.x, p2.y)
-      ctx.stroke()
-    }
+    const renderLiveLoop = useCallback(() => {
+        if (!canvasRef.current) return
+        const canvas = canvasRef.current
+        const ctx = canvas.getContext("2d", { desynchronized: true })
+        if (!ctx) return
 
-    lastRenderedLength.current = pts.length
-    ctx.restore()
-  }
+        const state = useCanvasStore.getState()
+        const dpr = window.devicePixelRatio || 1
 
-  const handlePointerDown = useCallback((e: React.PointerEvent | PointerEvent, coords: Point) => {
-    isDrawing.current = true
-    lastRenderedLength.current = 0
-    
-    let finalCoords = { ...coords }
-    
-    if (showRuler) {
-       const clientX = (e as PointerEvent).clientX
-       const clientY = (e as PointerEvent).clientY
-       const dx = clientX - rulerPos.x
-       const dy = clientY - rulerPos.y
-       const rad = -rulerRot * (Math.PI / 180)
-       const localX = dx * Math.cos(rad) - dy * Math.sin(rad)
-       const localY = dx * Math.sin(rad) + dy * Math.cos(rad)
-       const halfH = 48 
-       const snapThreshold = 40 
-       let snappedLocalY = localY
-       let isSnapped = false
-       if (Math.abs(localY - (-halfH)) < snapThreshold) { snappedLocalY = -halfH; isSnapped = true }
-       else if (Math.abs(localY - halfH) < snapThreshold) { snappedLocalY = halfH; isSnapped = true }
-       if (isSnapped) {
-          const invRad = rulerRot * (Math.PI / 180)
-          const snappedScreenX = (localX * Math.cos(invRad) - snappedLocalY * Math.sin(invRad)) + rulerPos.x
-          const snappedScreenY = (localX * Math.sin(invRad) + snappedLocalY * Math.cos(invRad)) + rulerPos.y
-          finalCoords = getCoords(snappedScreenX, snappedScreenY)
-       }
-    }
-
-    const pointerEvent = e as PointerEvent
-    
-    // GUIDANCE: Huion-optimized pressure curve
-    let pressure = pointerEvent.pressure || 0.5
-    if (pointerEvent.pointerType === 'pen') {
-      if (pressure === 0) pressure = 0.05
-      pressure = Math.pow(pressure, 0.8) // Soften the curve
-    }
-    
-    const pt: PointWithPressure = { 
-      ...finalCoords, 
-      pressure, 
-      tiltX: pointerEvent.tiltX,
-      tiltY: pointerEvent.tiltY,
-      timestamp: Date.now() 
-    }
-    pointsRef.current = [pt]
-
-    useCanvasStore.getState().setIsDrawing(true)
-    useCanvasStore.getState().startPath(pt)
-
-    // Render initial dot immediately - CLEAR CANVAS FIRST
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext("2d", { desynchronized: true })
-    if (ctx) {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
-        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-        renderIncremental(ctx)
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.scale(dpr, dpr)
+
+        const cx = window.innerWidth / 2
+        const cy = window.innerHeight / 2
+        ctx.translate(cx, cy)
+        ctx.rotate((state.canvasRotation || 0) * Math.PI / 180)
+        ctx.translate((state.panX ?? 0) - cx, (state.panY ?? 0) - cy)
+        ctx.scale(state.scale || 1, state.scale || 1)
+
+        batchRef.current.forEach(path => renderPathToContext(ctx, path.points, path.color, path.width))
+        if (pointsRef.current.length > 0) renderPathToContext(ctx, pointsRef.current, computedColorRef.current, strokeWidth)
+
+        // Render Bezier Preview
+        if (tool === "bezier" && bezierPointsRef.current.length > 0) {
+            const pointsToRender = [...bezierPointsRef.current]
+            if (previewPointRef.current) {
+                pointsToRender.push(previewPointRef.current)
+            }
+
+            // Render with points visualization
+            renderPathToContext(ctx, pointsToRender as any, computedColorRef.current, strokeWidth)
+
+            // Draw control points
+            ctx.fillStyle = computedColorRef.current
+            pointsToRender.forEach(p => {
+                ctx.beginPath()
+                ctx.arc(p.x, p.y, 4, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.stroke()
+            })
+        }
+
+        // 📱 Mobile Ghost Cursor
+        // Draw connection line from finger to cursor
+        if (isMobileMode && pointsRef.current.length > 0) {
+            const lastPt = pointsRef.current[pointsRef.current.length - 1]
+            // We can't easily get the 'finger' position here without passing it around
+            // But we can draw the cursor at least
+            ctx.beginPath()
+            ctx.arc(lastPt.x, lastPt.y, strokeWidth / 2 + 5, 0, Math.PI * 2)
+            ctx.strokeStyle = computedColorRef.current
+            ctx.lineWidth = 1
+            ctx.stroke()
+
+            ctx.beginPath()
+            ctx.arc(lastPt.x, lastPt.y, 2, 0, Math.PI * 2)
+            ctx.fillStyle = computedColorRef.current
+            ctx.fill()
+        }
+
+        rafIdRef.current = requestAnimationFrame(renderLiveLoop)
+    }, [strokeWidth, tool, opacity, isMobileMode]) // Add opacity dependency
+
+    const flushBatch = useCallback(() => {
+        if (batchRef.current.length === 0) return
+        const store = useCanvasStore.getState()
+        const currentLayerId = store.activeLayerId || (store.layers.length > 0 ? store.layers[0].id : "layer-1")
+        const newPaths: any[] = []
+
+        batchRef.current.forEach(path => {
+            // Fix: Apply Smart Line Correction (RDP Simplification)
+            // This auto-fixes wobble for mouse users
+            let finalPoints = path.points
+            if (correctionLevel > 0) {
+                finalPoints = correctPath(path.points, correctionLevel) as any
+            }
+
+            // Fix: Match smoothing params with renderPathToContext
+            const stroke = getStroke(finalPoints, {
+                size: path.width,
+                thinning: 0.5,
+                smoothing: 0.35,
+                streamline: 0.32,
+                simulatePressure: false,
+            })
+            const polyPoints = stroke.map(p => ({ x: p[0], y: p[1] }))
+            newPaths.push({
+                id: Math.random().toString(36).substring(7),
+                type: "path",
+                points: polyPoints,
+                width: path.width,
+                color: path.color,
+                strokeWidth: 0,
+                // Fix: Save opacity and blendMode correctly
+                opacity: tool === "marker" ? 0.4 : (store.opacity ?? 1),
+                blendMode: tool === "marker" ? "multiply" : "normal",
+                closed: true,
+                fill: path.color,
+                layerId: currentLayerId,
+                createdAt: Date.now()
+            })
+        })
+
+        // CRITICAL FIX: Link new paths to the active layer
+        const updatedLayers = (store.layers || []).map((layer: Layer) => {
+            if (layer.id === currentLayerId) {
+                return { ...layer, paths: [...layer.paths, ...newPaths.map((p: { id: string }) => p.id)] }
+            }
+            return layer
+        })
+
+        // If no layers exist (edge case), create one
+        if (updatedLayers.length === 0) {
+            updatedLayers.push({
+                id: "layer-1",
+                name: "Layer 1",
+                visible: true,
+                locked: false,
+                opacity: 1,
+                paths: newPaths.map(p => p.id)
+            })
+        }
+
+        useCanvasStore.setState({
+            paths: [...(store.paths || []), ...newPaths],
+            layers: updatedLayers,
+            isDrawing: false
+        })
+        batchRef.current = []
+    }, [tool])
+
+    const finishBezierPath = () => {
+        if (bezierPointsRef.current.length < 2) {
+            bezierPointsRef.current = []
+            previewPointRef.current = null
+            return
+        }
+
+        batchRef.current = [{
+            points: bezierPointsRef.current as any,
+            color: computedColorRef.current,
+            width: strokeWidth,
+            options: {}
+        }]
+        flushBatch()
+        bezierPointsRef.current = []
+        previewPointRef.current = null
     }
-  }, [panX, panY, scale, showRuler, rulerPos, rulerRot, canvasRot])
 
-  const renderRequested = useRef(false)
+    const handlePointerDown = (e: React.PointerEvent | PointerEvent, coords: Point) => {
+        const nativeEvent = (e as React.PointerEvent).nativeEvent || e
 
-  const handlePointerMove = useCallback((e: React.PointerEvent | PointerEvent, coords: Point) => {
-    if (!isDrawing.current) return
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext("2d", { desynchronized: true })
-    if (!ctx) return
+        // Mobile Offset Logic
+        const mobilePos = getEffectiveCoords(nativeEvent)
+        const activeCoords = mobilePos || coords
 
-    const pointerEvent = e as PointerEvent
-    const events = (pointerEvent as any).getCoalescedEvents?.() || [pointerEvent]
-    
-    for (const ev of events) {
-      let worldPt = getCoords(ev.clientX, ev.clientY)
-      
-      if (showRuler) {
-         const dx = ev.clientX - rulerPos.x
-         const dy = ev.clientY - rulerPos.y
-         const rad = -rulerRot * (Math.PI / 180)
-         const localX = dx * Math.cos(rad) - dy * Math.sin(rad)
-         const localY = dx * Math.sin(rad) + dy * Math.cos(rad)
-         const halfH = 48 
-         const snapThreshold = 40
-         let snappedLocalY = localY
-         let isSnapped = false
-         if (Math.abs(localY - (-halfH)) < snapThreshold) { snappedLocalY = -halfH; isSnapped = true }
-         else if (Math.abs(localY - halfH) < snapThreshold) { snappedLocalY = halfH; isSnapped = true }
-         if (isSnapped) {
-            const invRad = rulerRot * (Math.PI / 180)
-            const snappedScreenX = (localX * Math.cos(invRad) - snappedLocalY * Math.sin(invRad)) + rulerPos.x
-            const snappedScreenY = (localX * Math.sin(invRad) + snappedLocalY * Math.cos(invRad)) + rulerPos.y
-            worldPt = getCoords(snappedScreenX, snappedScreenY)
-         }
-      }
+        // Handle Bezier Tool
+        if (tool === "bezier") {
+            const worldPos = activeCoords
+            const now = Date.now()
 
-      let p = ev.pressure || 0.5
-      if (ev.pointerType === 'pen') {
-        if (p === 0) p = 0.05
-        p = Math.pow(p, 0.8)
-      }
+            // Double click detection (finish path)
+            if (now - lastClickTimeRef.current < 300) {
+                finishBezierPath()
+                lastClickTimeRef.current = 0
+                return
+            }
+            lastClickTimeRef.current = now
 
-      const rawPt: PointWithPressure = {
-        x: worldPt.x,
-        y: worldPt.y,
-        pressure: p,
-        tiltX: ev.tiltX,
-        tiltY: ev.tiltY,
-        timestamp: Date.now() 
-      }
-      pointsRef.current.push(rawPt)
+            bezierPointsRef.current.push(worldPos)
+            if (!rafIdRef.current) rafIdRef.current = requestAnimationFrame(renderLiveLoop)
+            return
+        }
+
+        const isPenOrTouch = nativeEvent.pointerType === 'pen' || nativeEvent.pressure > 0
+
+        if (isPenOrTouch) {
+            setLastAction("pressure-detected", "drawing")
+        }
+
+        // Initialize stabilizer for this stroke (mouse users get smoothing)
+        if (!isPenOrTouch && stabilizationStrength > 0) {
+            stabilizerRef.current = new StrokeStabilizer({
+                enabled: true,
+                strength: stabilizationStrength,
+                velocityPressure: velocityPressure,
+                velocityDirection: 'normal',
+                velocitySensitivity: 'medium'
+            })
+        } else {
+            stabilizerRef.current = null // No stabilization for pen/stylus
+        }
+
+        isDrawingRef.current = true
+
+        // Apply stabilization to first point if mouse
+        const timestamp = performance.now()
+        let finalPoint = coords
+        let finalPressure = computeDynamics(nativeEvent)
+
+        if (stabilizerRef.current) {
+            const result = stabilizerRef.current.process(coords, timestamp)
+            finalPoint = { x: result.x, y: result.y }
+            finalPressure = result.pressure
+        }
+
+        pointsRef.current = [{
+            ...finalPoint,
+            pressure: finalPressure,
+            timestamp
+        }]
+
+        if (!rafIdRef.current) rafIdRef.current = requestAnimationFrame(renderLiveLoop)
     }
 
-    // GUIDANCE: Throttle rendering to screen refresh rate
-    if (!renderRequested.current) {
-      renderRequested.current = true
-      requestAnimationFrame(() => {
-        if (isDrawing.current) renderIncremental(ctx)
-        renderRequested.current = false
-      })
+    const handlePointerMove = (e: React.PointerEvent | PointerEvent, coords: Point) => {
+        const nativeEvent = (e as React.PointerEvent).nativeEvent || e
+
+        // Mobile Offset Logic
+        const mobilePos = getEffectiveCoords(nativeEvent)
+        const activeCoords = mobilePos || coords
+
+        // Handle Bezier Preview
+        if (tool === "bezier") {
+            previewPointRef.current = activeCoords
+            return
+        }
+
+        if (!isDrawingRef.current) return
+
+        // Handle Coalesced Events for perfect pen tracking
+        const events = (nativeEvent as any).getCoalescedEvents ? (nativeEvent as any).getCoalescedEvents() : [nativeEvent]
+
+        for (const ev of events) {
+            const rawPressure = computeDynamics(ev)
+
+            // Apply offset to coalesced events manually if mobile
+            let effectiveX = ev.clientX
+            let effectiveY = ev.clientY
+            if (isMobileMode) {
+                effectiveY -= 60
+            }
+            const worldPos = screenToWorld({ x: effectiveX, y: effectiveY })
+
+            const timestamp = performance.now()
+
+            // Apply stabilization for mouse users
+            let finalPoint = worldPos
+            let finalPressure = rawPressure
+
+            if (stabilizerRef.current) {
+                const result = stabilizerRef.current.process(worldPos, timestamp)
+                finalPoint = { x: result.x, y: result.y }
+                finalPressure = result.pressure // Use velocity-based pressure
+            }
+
+            pointsRef.current.push({
+                x: finalPoint.x,
+                y: finalPoint.y,
+                pressure: finalPressure,
+                timestamp
+            })
+        }
     }
-  }, [panX, panY, scale, color, strokeWidth, opacity, tool, showRuler, rulerPos, rulerRot, canvasRot])
 
-  const handlePointerUp = useCallback(() => {
-    if (!isDrawing.current) return
-    isDrawing.current = false
-    
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext("2d")
-    if (ctx) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+    const handlePointerUp = () => {
+        if (!isDrawingRef.current) return
+        isDrawingRef.current = false
+        if (pointsRef.current.length > 0) {
+            batchRef.current.push({
+                points: [...pointsRef.current],
+                color: computedColorRef.current,
+                width: strokeWidth,
+                options: {}
+            })
+            // Remove delay for instant response
+            flushBatch()
+        }
+        pointsRef.current = []
     }
 
-    if (tool === "fill") {
-      useCanvasStore.setState(s => ({
-        currentPath: s.currentPath ? { ...s.currentPath, points: [...pointsRef.current] } : null
-      }))
-    } else {
-      const stroke = getStroke(pointsRef.current, {
-        size: strokeWidth,
-        thinning: 0.5,
-        smoothing: 0.6, 
-        streamline: 0.6, 
-        easing: (t) => t,
-        start: { taper: strokeWidth * 2, cap: true }, 
-        end: { taper: strokeWidth * 2, cap: true },   
-        simulatePressure: pointsRef.current.every(p => p.pressure === 0.5 || p.pressure === 0),
-      })
-      const polygonPoints = stroke.map(p => ({ x: p[0], y: p[1] }))
-      useCanvasStore.setState(s => ({
-        currentPath: s.currentPath ? { 
-          ...s.currentPath, 
-          points: polygonPoints,
-          strokeWidth: 0,
-          closed: true 
-        } : null
-      }))
-    }
+    useImperativeHandle(ref, () => ({ handlePointerDown, handlePointerMove, handlePointerUp }))
 
-    useCanvasStore.getState().setIsDrawing(false)
-    useCanvasStore.getState().endPath()
-    pointsRef.current = []
-  }, [tool, strokeWidth])
+    useEffect(() => {
+        const handleResize = () => {
+            const dpr = window.devicePixelRatio || 1
+            const canvas = canvasRef.current
+            if (!canvas) return
+            canvas.width = window.innerWidth * dpr
+            canvas.height = window.innerHeight * dpr
+        }
+        window.addEventListener("resize", handleResize)
+        handleResize()
+        return () => window.removeEventListener("resize", handleResize)
+    }, [])
 
-  useImperativeHandle(ref, () => ({
-    handlePointerDown,
-    handlePointerMove,
-    handlePointerUp
-  }))
-
-  useEffect(() => {
-    const resize = () => {
-      if (canvasRef.current) {
-        canvasRef.current.width = window.innerWidth
-        canvasRef.current.height = window.innerHeight
-      }
-    }
-    window.addEventListener("resize", resize)
-    resize()
-    return () => window.removeEventListener("resize", resize)
-  }, [])
-
-  return (
-    <canvas
-      ref={canvasRef}
-      className={cn(
-        "fixed inset-0 w-full h-full z-[15] touch-none pointer-events-none"
-      )}
-    />
-  )
+    return (
+        <canvas
+            ref={canvasRef}
+            className="fixed inset-0 z-[15] pointer-events-none touch-none"
+            style={{ width: '100vw', height: '100vh' }}
+        />
+    )
 })
 
 DrawingInteractionLayer.displayName = "DrawingInteractionLayer"

@@ -1,0 +1,141 @@
+{
+  "meta": {
+    "project": "Infinite Canvas App",
+    "date": "2025-12-22",
+    "prepared_by": "Software Development Manager"
+  },
+  "product_overview": "Infinite Canvas App is a versatile digital workspace tailored for creative professionals and teams. It offers an infinite canvas enabling infinite panning, zooming, rotation, and high-performance drawing tools with pressure sensitivity. The app also includes a project and folder dashboard with a professional theme, collaboration features, multi-format document support, export options, and a deep focus Pomodoro widget. Its design focuses on intuitive gesture and tool integration, high performance, and seamless project management.",
+  "core_goals": [
+    "Provide an intuitive and flexible user interface that mimics real-world interactions for drawing and navigation.",
+    "Enable real-time collaboration features with minimal latency for team productivity.",
+    "Deliver high performance with smooth interaction even on large projects and complex drawings.",
+    "Ensure multi-device accessibility including desktops, tablets, and touchscreens.",
+    "Support comprehensive project and asset management with folder organization and tagging.",
+    "Offer extensive customization options including themes, grid overlays, and tool presets.",
+    "Provide robust import/export capabilities for diverse file formats and document types."
+  ],
+  "key_features": [
+    "Infinite Canvas Engine with infinite panning, zooming, and rotation gesture support.",
+    "Zero-latency, pressure-sensitive freehand drawing tools and various shape/text tools.",
+    "Creative Dock HUD featuring a rotating adaptive tool selector with color wheel and presets.",
+    "Project & Library Dashboard for file and folder management with global search and tagging.",
+    "Deep Focus Widget with integrated Pomodoro timer and theme-responsive UI.",
+    "Support for multi-format document imports including PDF, PPTX, images, and text files on the canvas.",
+    "Export capabilities to PNG, JPEG, PDF, and SVG with modular selection options.",
+    "Comprehensive layer management including add, delete, lock, reorder, visibility, opacity, and grouping controls.",
+    "System configuration and settings persistence across sessions and devices.",
+    "Reusable UI components built with modern libraries ensuring consistent UI/UX."
+  ],
+  "user_flow_summary": [
+    "User logs in and accesses the dashboard to create or open projects and organize folders via an infinite carousel.",
+    "User navigates infinite canvas using intuitive pan, zoom, and rotation gestures isolated from UI controls.",
+    "User selects drawing tools from the Creative Dock HUD to create freehand, shapes, or text with immediate responsiveness.",
+    "User manages layers by adding, deleting, locking, and reordering via a dedicated panel enhancing project organization.",
+    "Users collaborate in real-time on shared projects with activity tracking and role-based permissions.",
+    "Users import various document types into the canvas and annotate or manipulate them within layers.",
+    "Users export finalized projects in desired formats using modular selection for partial or full canvas export.",
+    "User accesses and uses the Deep Focus Pomodoro widget to improve productivity with visual timer feedback and theme adaptation.",
+    "Users adjust app appearance including theme toggling, toolbar customization, grid overlay settings through accessible configuration menus.",
+    "Settings and workspace preferences persist across logins and devices ensuring a consistent user experience."
+  ],
+  "validation_criteria": [
+    "Smooth and responsive infinite canvas navigation including pan, zoom, and rotate gestures with gesture isolation.",
+    "Freehand drawing tools must respond instantly with pressure sensitivity and negligible latency.",
+    "Project dashboard supports creating projects/folders, tagging, searching, and previewing snapshots.",
+    "Layer management fully functional including additions, deletions, locking, opacity adjustments, and grouping with UI updates.",
+    "Real-time multi-user collaboration with visible activity tracking and permission enforcement.",
+    "Import and correct rendering of PDF, PPTX, images, and text files with user-friendly error handling for unsupported formats.",
+    "Export functionality successfully produces PNG, JPEG, PDF, and SVG files from entire or selected canvas areas.",
+    "Deep Focus widget operates timer functions with visual updates and theme responsiveness.",
+    "App provides accessible settings menu for appearance customization including light/dark themes and grid overlays.",
+    "System settings and workspace preferences persist across user sessions and devices confirming data consistency."
+  ],
+  "code_summary": {
+    "tech_stack": [
+      "TypeScript",
+      "Next.js (App Router)",
+      "React 19",
+      "Tailwind CSS",
+      "Shadcn UI",
+      "Lucide React",
+      "Zustand",
+      "Framer Motion",
+      "Pointer Events",
+      "use-gesture"
+    ],
+    "features": [
+      {
+        "name": "Infinite Canvas",
+        "description": "Interactive drawing surface with panning, zooming, and rotation.",
+        "files": [
+          "components/canvas/infinite-canvas.tsx",
+          "components/canvas/grid-layer.tsx",
+          "components/canvas/drawing-layer.tsx",
+          "components/canvas/drawing-interaction-layer.tsx",
+          "components/canvas/FreehandDrawingLayer.tsx"
+        ]
+      },
+      {
+        "name": "Dashboard",
+        "description": "Project and folder management system with a professional hacker theme.",
+        "files": [
+          "components/dashboard/dashboard-view.tsx",
+          "components/dashboard/dashboard-empty-state.tsx",
+          "components/dashboard/dashboard-onboarding.tsx"
+        ]
+      },
+      {
+        "name": "Drawing Tools",
+        "description": "Various tools like pen, pencil, marker, shapes, and text editor.",
+        "files": [
+          "components/canvas/toolbar.tsx",
+          "components/canvas/creative-dock.tsx",
+          "components/canvas/shape-tools.tsx",
+          "components/canvas/text-editor.tsx"
+        ]
+      },
+      {
+        "name": "State Management",
+        "description": "Zustand-based store for canvas and dashboard states.",
+        "files": [
+          "lib/store/canvas-store.ts"
+        ]
+      },
+      {
+        "name": "Asset Management",
+        "description": "Asset vault and studio vault for managing images and documents.",
+        "files": [
+          "components/canvas/studio-vault.tsx",
+          "components/canvas/image-layer.tsx"
+        ]
+      },
+      {
+        "name": "Collaboration & Focus",
+        "description": "Pomodoro engine, focus assistant, and deep focus widget.",
+        "files": [
+          "components/canvas/pomodoro-engine.tsx",
+          "components/canvas/focus-assistant.tsx",
+          "components/dashboard/deep-focus-widget.tsx"
+        ]
+      },
+      {
+        "name": "Export & Sharing",
+        "description": "Exporting canvas to PNG, SVG, or multi-page PDF.",
+        "files": [
+          "components/canvas/modular-export.tsx",
+          "components/canvas/island-header.tsx"
+        ]
+      },
+      {
+        "name": "UI Components",
+        "description": "Reusable UI elements built with Radix and Tailwind.",
+        "files": [
+          "components/ui/button.tsx",
+          "components/ui/input.tsx",
+          "components/ui/dialog.tsx",
+          "components/ui/dropdown-menu.tsx"
+        ]
+      }
+    ]
+  }
+}

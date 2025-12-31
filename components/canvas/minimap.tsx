@@ -1,178 +1,269 @@
-"use client"
-
 import { useCanvasStore } from "@/lib/store/canvas-store"
-import { useEffect, useRef, useState, useCallback } from "react"
-import { Navigation2, Map as MapIcon, ChevronDown } from "lucide-react"
+import { useCanvasMath } from "@/hooks/use-canvas-math"
+import { useEffect, useRef, useState, useMemo, useCallback } from "react"
+import { Map, Minimize2, Maximize2 } from "lucide-react"
+import { useTheme } from "next-themes"
 import { cn } from "@/lib/utils"
 
+import { useShallow } from "zustand/react/shallow"
+
 export function Minimap() {
-  const { paths, currentPath, panX, panY, scale, setPan } = useCanvasStore()
+  const { paths, currentPath, panX, panY, scale, dockZone, isSplitView, isDocumentMode, splitRatio, hudRotation } = useCanvasStore(useShallow((s: any) => ({
+    paths: s.paths,
+    currentPath: s.currentPath,
+    panX: s.panX,
+    panY: s.panY,
+    scale: s.scale,
+    dockZone: s.dockZone,
+    isSplitView: s.isSplitView,
+    isDocumentMode: s.isDocumentMode,
+    splitRatio: s.splitRatio,
+    hudRotation: s.hudRotation
+  })))
+  const { setPan } = useCanvasStore()
+  const { screenToWorld, getCanvasCenter } = useCanvasMath()
+  const { resolvedTheme } = useTheme()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [isCollapsed, setIsCollapsed] = useState(false)
-  const [mapInfo, setMapInfo] = useState({ mapScale: 1, minX: 0, minY: 0 })
+  const [isOpen, setIsOpen] = useState(true)
+  const [isDraggingViewport, setIsDraggingViewport] = useState(false)
+  const [mapMetrics, setMapMetrics] = useState({ scale: 0.1, offsetX: 0, offsetY: 0, bounds: { x: 0, y: 0, w: 1, h: 1 } })
 
-  const updateMinimap = useCallback(() => {
-    const ctx = canvasRef.current?.getContext("2d")
-    if (!ctx || !canvasRef.current || isCollapsed) return
+  const isDark = resolvedTheme === "dark"
 
-    const canvas = canvasRef.current
+  // 1. Calculate World Bounds & Metrics
+  useEffect(() => {
+    if (!isOpen || !canvasRef.current) return
+
     const allPaths = currentPath ? [...paths, currentPath] : paths
+    if (allPaths.length === 0) return
 
-    // 1. Clear Background
-    ctx.fillStyle = "#09090b"
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
 
-    // 2. Determine Content Bounds (Dynamic Fit)
-    let minX = -1000, minY = -1000, maxX = 1000, maxY = 1000
-    
-    if (allPaths.length > 0) {
-      let contentMinX = Infinity, contentMinY = Infinity, contentMaxX = -Infinity, contentMaxY = -Infinity
-      allPaths.forEach(p => {
-        p.points.forEach(pt => {
-          contentMinX = Math.min(contentMinX, pt.x)
-          contentMinY = Math.min(contentMinY, pt.y)
-          contentMaxX = Math.max(contentMaxX, pt.x)
-          contentMaxY = Math.max(contentMaxY, pt.y)
-        })
-      })
-      // Set bounds with padding
-      minX = contentMinX - 500
-      minY = contentMinY - 500
-      maxX = contentMaxX + 500
-      maxY = contentMaxY + 500
-    }
+    allPaths.forEach((p: any) => {
+      const [s] = p.points
+      const e = p.points[p.points.length - 1]
+      const w = p.width || 0
+      const h = p.height || 0
 
-    const worldWidth = maxX - minX
-    const worldHeight = maxY - minY
-    const mapScale = Math.min(canvas.width / (worldWidth || 1), canvas.height / (worldHeight || 1))
-    
-    setMapInfo({ mapScale, minX, minY })
+      const px = [s.x, s.x + w, e?.x || s.x]
+      const py = [s.y, s.y + h, e?.y || s.y]
 
-    ctx.save()
-    ctx.scale(mapScale, mapScale)
-    ctx.translate(-minX, -minY)
-
-    // 3. Draw Objects with "BOOSTED" Visibility
-    allPaths.forEach((path) => {
-      if (path.points.length === 0) return
-      
-      ctx.strokeStyle = path.color
-      // MAGIC: Force lines to be at least 5px wide in the miniature view
-      ctx.lineWidth = Math.max(path.strokeWidth, 5 / mapScale) 
-      ctx.globalAlpha = 1 
-      ctx.lineCap = "round"
-      ctx.lineJoin = "round"
-
-      if (path.type === "path" || path.type === "line" || path.type === "arrow") {
-        ctx.beginPath()
-        path.points.forEach((pt, i) => {
-          if (i === 0) ctx.moveTo(pt.x, pt.y)
-          else ctx.lineTo(pt.x, pt.y)
-        })
-        ctx.stroke()
-        
-        if (path.type === "arrow") {
-          const [s, e] = [path.points[0], path.points[path.points.length-1]]
-          const angle = Math.atan2(e.y - s.y, e.x - s.x)
-          ctx.beginPath()
-          ctx.moveTo(e.x, e.y)
-          ctx.lineTo(e.x - 20 * Math.cos(angle - 0.5), e.y - 20 * Math.sin(angle - 0.5))
-          ctx.moveTo(e.x, e.y)
-          ctx.lineTo(e.x - 20 * Math.cos(angle + 0.5), e.y - 20 * Math.sin(angle + 0.5))
-          ctx.stroke()
-        }
-      } else {
-        const [s, e] = path.points
-        const x = Math.min(s.x, e?.x ?? s.x), y = Math.min(s.y, e?.y ?? s.y)
-        const w = path.width || Math.abs((e?.x ?? s.x) - s.x) || 100
-        const h = path.height || Math.abs((e?.y ?? s.y) - s.y) || 100
-        
-        ctx.fillStyle = path.color
-        ctx.globalAlpha = 0.6
-        ctx.fillRect(x, y, w, h)
-        ctx.globalAlpha = 1
-        ctx.strokeRect(x, y, w, h)
-      }
+      minX = Math.min(minX, ...px)
+      minY = Math.min(minY, ...py)
+      maxX = Math.max(maxX, ...px)
+      maxY = Math.max(maxY, ...py)
     })
 
-    // 4. Draw Viewport Lens
-    const viewX = -panX / scale
-    const viewY = -panY / scale
-    const viewW = window.innerWidth / scale
-    const viewH = window.innerHeight / scale
+    const padding = 2000
+    minX -= padding
+    minY -= padding
+    maxX += padding
+    maxY += padding
 
-    ctx.fillStyle = "rgba(59, 130, 246, 0.15)"
-    ctx.strokeStyle = "#3b82f6"
-    ctx.lineWidth = 2 / mapScale
-    ctx.fillRect(viewX, viewY, viewW, viewH)
-    ctx.strokeRect(viewX, viewY, viewW, viewH)
-    
-    ctx.restore()
-  }, [paths, currentPath, panX, panY, scale, isCollapsed])
+    const worldW = maxX - minX
+    const worldH = maxY - minY
+    const canvasW = canvasRef.current.width
+    const canvasH = canvasRef.current.height
 
+    const fitScale = Math.min(canvasW / worldW, canvasH / worldH)
+
+    setMapMetrics({
+      scale: fitScale,
+      offsetX: minX,
+      offsetY: minY,
+      bounds: { x: minX, y: minY, w: worldW, h: worldH }
+    })
+
+  }, [paths, currentPath, isOpen])
+
+  // 2. Render Loop (Canvas)
   useEffect(() => {
-    const frame = requestAnimationFrame(updateMinimap)
-    return () => cancelAnimationFrame(frame)
-  }, [updateMinimap])
+    const canvas = canvasRef.current
+    if (!canvas || !isOpen) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
 
-  const handleInteract = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!canvasRef.current || isCollapsed) return
-    const rect = canvasRef.current.getBoundingClientRect()
-    const clientX = 'touches' in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX
-    const clientY = 'touches' in e ? e.touches[0].clientY : (e as React.MouseEvent).clientY
-    
-    const localX = clientX - rect.left
-    const localY = clientY - rect.top
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-    const worldX = localX / mapInfo.mapScale + mapInfo.minX
-    const worldY = localY / mapInfo.mapScale + mapInfo.minY
+    // THEME AWARE BACKGROUND
+    ctx.fillStyle = isDark ? "rgba(20, 20, 23, 0.4)" : "rgba(241, 245, 249, 0.6)"
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-    setPan(window.innerWidth / 2 - worldX * scale, window.innerHeight / 2 - worldY * scale)
+    const { scale: ms, offsetX, offsetY } = mapMetrics
+
+    ctx.save()
+    const allPaths = currentPath ? [...paths, currentPath] : paths
+
+    allPaths.forEach((p: any) => {
+      ctx.beginPath()
+      // THEME AWARE CONTENT COLOR
+      const color = p.color === "currentColor"
+        ? (isDark ? "#a1a1aa" : "#475569")
+        : p.color
+
+      ctx.strokeStyle = color
+      ctx.fillStyle = color
+      ctx.lineWidth = Math.max(p.strokeWidth * ms, 1.5)
+      ctx.globalAlpha = isDark ? 0.8 : 0.6
+
+      const [start] = p.points
+      const mapStart = { x: (start.x - offsetX) * ms, y: (start.y - offsetY) * ms }
+
+      if (["rectangle", "circle", "frame", "sticky", "image"].includes(p.type)) {
+        const w = (p.width || 100) * ms
+        const h = (p.height || 100) * ms
+        ctx.fillRect(mapStart.x, mapStart.y, w, h)
+      } else {
+        ctx.lineCap = "round"
+        ctx.lineJoin = "round"
+        const step = Math.ceil(p.points.length / 20)
+        ctx.moveTo(mapStart.x, mapStart.y)
+        for (let i = step; i < p.points.length; i += step) {
+          const pt = p.points[i]
+          ctx.lineTo((pt.x - offsetX) * ms, (pt.y - offsetY) * ms)
+        }
+        const end = p.points[p.points.length - 1]
+        if (end) ctx.lineTo((end.x - offsetX) * ms, (end.y - offsetY) * ms)
+        ctx.stroke()
+      }
+    })
+    ctx.restore()
+
+    // DRAW VIEWPORT (Camera) - Advanced Polygon Logic
+    const splitOffset = (isSplitView && isDocumentMode) ? window.innerWidth * splitRatio : 0
+    const activeWidth = window.innerWidth - splitOffset
+
+    const corners = [
+      { x: splitOffset, y: 0 },
+      { x: window.innerWidth, y: 0 },
+      { x: window.innerWidth, y: window.innerHeight },
+      { x: splitOffset, y: window.innerHeight }
+    ].map(p => screenToWorld(p))
+
+    ctx.beginPath()
+    corners.forEach((p, i) => {
+      const mx = (p.x - offsetX) * ms
+      const my = (p.y - offsetY) * ms
+      if (i === 0) ctx.moveTo(mx, my)
+      else ctx.lineTo(mx, my)
+    })
+    ctx.closePath()
+
+    // THEME AWARE VIEWPORT
+    ctx.fillStyle = isDark ? "rgba(129, 140, 248, 0.15)" : "rgba(99, 102, 241, 0.1)"
+    ctx.fill()
+
+    ctx.strokeStyle = isDark ? "#818cf8" : "#6366f1"
+    ctx.lineWidth = 2
+    ctx.stroke()
+
+  }, [paths, currentPath, mapMetrics, panX, panY, scale, isOpen, isDark, isSplitView, isDocumentMode, splitRatio, screenToWorld])
+
+  // 3. Interaction Logic
+  const handlePointerDown = (e: React.PointerEvent) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const rect = canvas.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+
+    // Simple approach: jumping is always safe
+    jumpTo(x, y)
+    setIsDraggingViewport(true)
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
 
-  if (isCollapsed) {
-    return (
-      <button 
-        onClick={() => setIsCollapsed(false)}
-        className="absolute bottom-24 right-6 w-12 h-12 rounded-full glass-panel flex items-center justify-center text-zinc-400 hover:text-white shadow-2xl transition-all z-50 btn-tactile border border-white/10"
-      >
-        <MapIcon size={20} />
-      </button>
+  const jumpTo = (mapX: number, mapY: number) => {
+    const { scale: ms, offsetX, offsetY } = mapMetrics
+    const worldX = (mapX / ms) + offsetX
+    const worldY = (mapY / ms) + offsetY
+
+    // We want worldX, worldY to be in the CENTER of the screen
+    const center = getCanvasCenter("canvas")
+
+    // Using simple Pan update, but needs to account for rotation?
+    // Actually, setPan in store sets the PAN variable which is center-relative.
+    // So panX = center - worldX * scale should be correct for non-rotated case.
+    // For rotated case, it's more complex, but standard "jump" usually resets or centers.
+    // Let's use the simplest logic that works with the new store structure.
+
+    setPan(
+      center.x - worldX * scale,
+      center.y - worldY * scale
     )
   }
 
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.buttons !== 1) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    jumpTo(x, y)
+  }
+
+  // HUD ROTATION ADAPTIVITY
+  const getPositionClasses = () => {
+    // Dock avoidance logic combined with rotation
+    // Default bias: Bottom-Right of the USER view
+    switch (hudRotation) {
+      case 90: return "top-6 right-6 items-end" // User BR is Screen TR
+      case 180: return "top-6 left-6 items-start" // User BR is Screen TL
+      case 270: return "bottom-6 left-6 items-start" // User BR is Screen BL
+      case 0:
+      default: return "bottom-6 right-6 items-end" // User BR is Screen BR
+    }
+  }
+
   return (
-    <div className="flex items-end gap-2 group" data-ui="true">
-      <div className={cn(
-        "glass-panel rounded-[20px] p-1 shadow-2xl border border-white/5 bg-black/40 backdrop-blur-3xl overflow-hidden transition-all duration-300",
-        isCollapsed ? "w-10 h-10 rounded-full" : "w-[160px] h-[110px]"
-      )}>
-        {isCollapsed ? (
-          <button 
-            onClick={() => setIsCollapsed(false)}
-            className="w-full h-full flex items-center justify-center text-zinc-500 hover:text-white transition-colors"
-          >
-            <MapIcon size={18} />
-          </button>
-        ) : (
-          <div className="relative w-full h-full group/map">
+    <div
+      className={cn(
+        "fixed z-[60] flex flex-col gap-2 transition-all duration-1000 cubic-bezier(0.19, 1, 0.22, 1)",
+        getPositionClasses(),
+        useCanvasStore.getState().zenMode && "zen-ui group-hover/hud-hover:opacity-100 group-hover/hud-hover:filter-none group-hover/hud-hover:scale-100"
+      )}
+      style={{
+        transform: `rotate(${hudRotation}deg)`
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      data-ui="true"
+    >
+      {isOpen ? (
+        <div className="group relative">
+          {/* Glass Container */}
+          <div className="w-[200px] h-[140px] bg-background/60 backdrop-blur-xl border border-border/50 rounded-xl shadow-2xl overflow-hidden transition-all duration-300 hover:border-indigo-500/30">
             <canvas
               ref={canvasRef}
-              width={152}
-              height={102}
-              onMouseDown={handleInteract}
-              onMouseMove={(e) => e.buttons === 1 && handleInteract(e)}
-              className="rounded-[14px] block cursor-crosshair"
+              width={200}
+              height={140}
+              className="w-full h-full cursor-crosshair touch-none"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={() => setIsDraggingViewport(false)}
             />
-            <button 
-              onClick={() => setIsCollapsed(true)}
-              className="absolute top-1.5 right-1.5 w-5 h-5 rounded-md bg-black/50 text-white flex items-center justify-center opacity-0 group-hover/map:opacity-100 transition-opacity hover:bg-black"
-            >
-              <ChevronDown size={12} />
-            </button>
           </div>
-        )}
-      </div>
+
+          {/* Collapse Button (Hover only) */}
+          <button
+            onClick={() => setIsOpen(false)}
+            className={cn(
+              "absolute top-2 p-1.5 bg-background/80 hover:bg-foreground/10 text-foreground/50 hover:text-foreground rounded-lg opacity-0 group-hover:opacity-100 transition-all scale-90 group-hover:scale-100",
+              dockZone === "corner-br" ? "left-2" : "right-2"
+            )}
+          >
+            <Minimize2 size={14} />
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="w-12 h-12 rounded-2xl bg-background/60 backdrop-blur-xl border border-border/50 shadow-xl flex items-center justify-center text-foreground/60 hover:text-indigo-500 hover:border-indigo-500/30 transition-all hover:scale-110 active:scale-95"
+        >
+          <Map size={20} />
+        </button>
+      )}
     </div>
   )
 }

@@ -10,7 +10,7 @@ export function StrokeWidthPicker() {
     <div className="glass-panel rounded-xl p-3 space-y-2" data-ui="true">
       <div className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider px-1">Stroke Width</div>
       <div className="flex flex-col gap-1.5">
-        {availableStrokeWidths.map((width) => (
+        {availableStrokeWidths.map((width: number) => (
           <button
             key={width}
             onClick={() => setStrokeWidth(width)}

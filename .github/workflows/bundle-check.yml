@@ -1,0 +1,28 @@
+# Move this file to .github/workflows/bundle-check.yml to enable bundle size uploads
+name: Bundle Check
+on:
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 8
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build (for size analysis)
+        run: ANALYZE=true pnpm build
+      - name: Upload .next
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: .next

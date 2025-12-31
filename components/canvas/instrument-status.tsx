@@ -2,14 +2,36 @@
 
 import { useCanvasStore } from "@/lib/store/canvas-store"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { X, MousePointer2, Pencil, Highlighter, Eraser, PenTool, Type, Frame, Square, Circle } from "lucide-react"
+
+const getToolIcon = (tool: string) => {
+  switch (tool) {
+    case "pen": return <PenTool size={16} />
+    case "pencil": return <Pencil size={16} />
+    case "marker": return <Highlighter size={16} />
+    case "eraser": return <Eraser size={16} />
+    case "select": return <MousePointer2 size={16} />
+    case "text": return <Type size={16} />
+    case "frame": return <Frame size={16} />
+    case "rectangle": return <Square size={16} />
+    case "circle": return <Circle size={16} />
+    default: return <PenTool size={16} />
+  }
+}
 
 export function InstrumentStatus() {
-  const { tool, color, strokeWidth, setStrokeWidth, opacity, setOpacity } = useCanvasStore()
+  const { tool, color, strokeWidth, setStrokeWidth, opacity, setOpacity, zenMode, dockZone } = useCanvasStore()
   const [isScrubbingWidth, setIsScrubbingWidth] = useState(false)
   const [isScrubbingOpacity, setIsScrubbingOpacity] = useState(false)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const handleScrubWidth = (e: React.MouseEvent) => {
+    e.stopPropagation()
     setIsScrubbingWidth(true)
     const startX = e.clientX
     const startVal = strokeWidth
@@ -27,6 +49,7 @@ export function InstrumentStatus() {
   }
 
   const handleScrubOpacity = (e: React.MouseEvent) => {
+    e.stopPropagation()
     setIsScrubbingOpacity(true)
     const startX = e.clientX
     const startVal = opacity
@@ -43,27 +66,31 @@ export function InstrumentStatus() {
     window.addEventListener("mouseup", onUp)
   }
 
+  if (!mounted) return null
+
+  const activeColor = color === "currentColor" ? "var(--foreground)" : color
+
   return (
     <>
       {/* Cinematic Feedback Overlay */}
       {(isScrubbingWidth || isScrubbingOpacity) && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none bg-black/10 backdrop-blur-sm transition-all">
-          <div className="flex flex-col items-center gap-6 scale-150">
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center pointer-events-none bg-background/10 backdrop-blur-sm transition-all">
+          <div className="flex flex-col items-center gap-6 scale-150 animate-in zoom-in-90 duration-200">
              <div 
-              className="rounded-full shadow-2xl transition-all duration-75"
+              className="rounded-full shadow-2xl transition-all duration-75 border-4 border-white/20"
               style={{ 
-                width: isScrubbingWidth ? strokeWidth * 2 : 40, 
-                height: isScrubbingWidth ? strokeWidth * 2 : 40,
-                backgroundColor: color,
+                width: isScrubbingWidth ? strokeWidth * 2 : 60, 
+                height: isScrubbingWidth ? strokeWidth * 2 : 60,
+                backgroundColor: activeColor,
                 opacity: opacity,
-                boxShadow: `0 0 30px ${color}60`
+                boxShadow: `0 0 50px ${activeColor}40`
               }} 
             />
-            <div className="pro-panel px-8 py-3 flex flex-col items-center border-white/10">
-              <span className="text-[10px] font-black text-zinc-500 uppercase tracking-[0.4em] mb-1">
-                {isScrubbingWidth ? "Nib Size" : "Ink Flow"}
+            <div className="pro-panel px-10 py-4 flex flex-col items-center border-indigo-500/20 shadow-2xl">
+              <span className="text-[10px] font-black text-foreground/40 uppercase tracking-[0.5em] mb-1">
+                {isScrubbingWidth ? "Studio Nib" : "Ink Flow"}
               </span>
-              <span className="text-5xl font-mono font-black text-white italic">
+              <span className="text-6xl font-black text-foreground italic tracking-tighter">
                 {isScrubbingWidth ? `${strokeWidth}` : `${Math.round(opacity * 100)}%`}
               </span>
             </div>
@@ -71,59 +98,80 @@ export function InstrumentStatus() {
         </div>
       )}
 
-      <div className="fixed top-6 left-6 z-[60] flex items-center gap-4 select-none" data-ui="true">
+      {/* Dynamic Positioning Based on Dock Zone */}
+      <div 
+        className={cn(
+          "fixed left-1/2 -translate-x-1/2 z-[100] flex items-center gap-4 select-none pointer-events-auto transition-all duration-1000 cubic-bezier(0.19, 1, 0.22, 1)",
+          dockZone === "top" ? "bottom-6" : "top-6",
+          zenMode && "zen-ui"
+        )} 
+        data-ui="true"
+      >
         <div className={cn(
-          "pro-panel px-4 py-2.5 flex items-center gap-6 border-l-4 shadow-2xl transition-all duration-300",
-          (isScrubbingWidth || isScrubbingOpacity) ? "border-blue-500 shadow-blue-500/20" : "border-zinc-700"
-        )} style={{ borderLeftColor: color }}>
+          "pro-panel px-1.5 flex items-center h-14 shadow-2xl border-border transition-all duration-300",
+          (isScrubbingWidth || isScrubbingOpacity) ? "ring-2 ring-indigo-500 shadow-indigo-500/20" : ""
+        )}>
           
-          {/* Tool Icon & Type */}
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[8px] font-black text-zinc-500 uppercase tracking-widest">Type</span>
-            <span className="text-xs font-black text-white uppercase tracking-tight">{tool}</span>
+          {/* Tool Identifier */}
+          <div className="w-11 h-full border-r border-border mr-1 flex flex-col items-center justify-center">
+            <div 
+              className="w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+              style={{ color: activeColor }}
+            >
+              {getToolIcon(tool)}
+            </div>
+            <span className="text-[7px] font-black text-foreground/50 uppercase tracking-tighter">{tool}</span>
           </div>
 
-          <div className="w-px h-6 bg-white/5" />
+          <div className="flex flex-row gap-1">
+            {/* Size Control */}
+            <div 
+              onMouseDown={handleScrubWidth}
+              className={cn(
+                "w-11 h-11 flex flex-col items-center justify-center rounded-xl cursor-ew-resize transition-all relative group overflow-hidden",
+                isScrubbingWidth ? "bg-indigo-500/20 scale-110 ring-1 ring-indigo-500/50" : "hover:bg-foreground/5"
+              )}
+            >
+              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                 <div className="absolute bottom-0 left-0 h-[2px] bg-indigo-500/40 transition-all duration-75" style={{ width: `${strokeWidth}%` }} />
+              </div>
 
-          {/* Size Scrubber with Visual Nib */}
-          <div 
-            onMouseDown={handleScrubWidth}
-            className={cn(
-              "flex items-center gap-3 cursor-ew-resize group/size px-2 py-1 -my-1 rounded-lg transition-all",
-              isScrubbingWidth ? "bg-blue-500/10" : "hover:bg-white/5"
-            )}
-          >
-            <div className="relative w-6 h-6 flex items-center justify-center bg-black/40 rounded-full border border-white/5">
-              <div 
-                className="rounded-full bg-white transition-all duration-75" 
-                style={{ width: Math.max(2, strokeWidth / 4), height: Math.max(2, strokeWidth / 4) }} 
-              />
+              <div className="relative w-6 h-6 flex items-center justify-center">
+                <svg className="absolute inset-0 w-full h-full -rotate-90 scale-125 opacity-0 group-hover:opacity-100 transition-all">
+                  <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1" className="text-foreground/20" />
+                  <circle 
+                    cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" 
+                    className="text-indigo-500 transition-all duration-300"
+                    strokeDasharray={62.8}
+                    strokeDashoffset={62.8 - (strokeWidth / 100) * 62.8}
+                  />
+                </svg>
+                <span className="text-[10px] font-mono font-black text-foreground z-10">{strokeWidth}</span>
+              </div>
+              <span className="text-[7px] font-bold text-foreground/50 uppercase tracking-tighter mt-0.5 z-10">Size</span>
             </div>
-            <div className="flex flex-col">
-              <span className="text-[8px] font-black text-zinc-500 uppercase tracking-widest">Size</span>
-              <span className="text-xs font-mono font-black text-blue-400 leading-none">{strokeWidth}</span>
-            </div>
-          </div>
 
-          <div className="w-px h-6 bg-white/5" />
+            {/* Flow Control */}
+            <div 
+              onMouseDown={handleScrubOpacity}
+              className={cn(
+                "w-11 h-11 flex flex-col items-center justify-center rounded-xl cursor-ew-resize transition-all relative group overflow-hidden",
+                isScrubbingOpacity ? "bg-indigo-500/20 scale-110 ring-1 ring-indigo-500/50" : "hover:bg-foreground/5"
+              )}
+            >
+              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                 <div className="absolute bottom-0 left-0 h-[2px] bg-indigo-500/40 transition-all duration-75" style={{ width: `${opacity * 100}%` }} />
+              </div>
 
-          {/* Flow Scrubber with Liquid Level */}
-          <div 
-            onMouseDown={handleScrubOpacity}
-            className={cn(
-              "flex items-center gap-3 cursor-ew-resize group/flow px-2 py-1 -my-1 rounded-lg transition-all",
-              isScrubbingOpacity ? "bg-blue-500/10" : "hover:bg-white/5"
-            )}
-          >
-            <div className="relative w-2 h-6 bg-black/40 rounded-full border border-white/5 overflow-hidden">
-              <div 
-                className="absolute bottom-0 left-0 right-0 bg-zinc-400 transition-all duration-300" 
-                style={{ height: `${opacity * 100}%` }} 
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-[8px] font-black text-zinc-500 uppercase tracking-widest">Flow</span>
-              <span className="text-xs font-mono font-black text-zinc-200 leading-none">{Math.round(opacity * 100)}%</span>
+              <div className="relative w-6 h-6 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full border border-foreground/10 group-hover:border-indigo-500/30 transition-colors" />
+                <div 
+                  className="absolute bottom-0 left-0 right-0 bg-indigo-500/20 transition-all duration-300 rounded-full" 
+                  style={{ height: `${opacity * 100}%` }} 
+                />
+                <span className="text-[10px] font-mono font-black text-foreground z-10">{Math.round(opacity * 100)}</span>
+              </div>
+              <span className="text-[7px] font-bold text-foreground/50 uppercase tracking-tighter mt-0.5 z-10">Flow</span>
             </div>
           </div>
         </div>
