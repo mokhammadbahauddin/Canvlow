@@ -40,6 +40,7 @@ export function ActionNotifier() {
     "Layer Visibility Toggled Successfully",
     "Performance Optimization Complete",
     "Project loaded successfully",
+    "Project Management Successful",
     "Login Successful",
     "Login Failed: Invalid Credentials",
     "Project Dashboard Load Failure",
